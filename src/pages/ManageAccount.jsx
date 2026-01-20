@@ -2,32 +2,13 @@ import React, { useEffect, useState } from 'react';
 import './ManageAccount.css';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
-
-
-const defaultSubjects = {
-  jee: ['Physics', 'Chemistry', 'Maths'],
-  neet: ['Physics', 'Chemistry', 'Zoology', 'Botany'],
-};
+import { Link } from 'react-router-dom';
 
 const teacherSubjectOptions = {
   jee: ['Physics', 'Chemistry', 'Maths'],
   neet: ['Physics', 'Chemistry', 'Botany', 'Zoology'],
   class11: ['Physics', 'Chemistry', 'Biology', 'Mathematics'],
   class12: ['Physics', 'Chemistry', 'Biology', 'Mathematics'],
-};
-
-const getStandardsForCard = (cardId) => {
-  switch (cardId) {
-    case 'class1-5':
-      return ['1', '2', '3', '4', '5'];
-    case 'class6-12':
-      return ['6', '7', '8', '9', '10', '11', '12'];
-    case 'jee':
-    case 'neet':
-      return ['11', '12'];
-    default:
-      return [];
-  }
 };
 
 const getCardsForMode = (mode, isTeacher = false) => {
@@ -67,6 +48,7 @@ const ManageAccount = () => {
   const [editIndex, setEditIndex] = useState(null);
   const [activeView, setActiveView] = useState('teachers'); // 'teachers' or 'students'
   const [isEditingTeacher, setIsEditingTeacher] = useState(false);
+  const [showTeacherPassword, setShowTeacherPassword] = useState(false);
 
   const [teacherFormData, setTeacherFormData] = useState({
     name: '',
@@ -197,51 +179,6 @@ const ManageAccount = () => {
         console.error('Error fetching users:', error);
         alert('Error loading user data. Please try again.');
     });
-};
-  const testEndpoints = () => {
-    console.log('=== Testing Endpoints ===');
-
-    // Test 1: /getAllStudents
-    fetch(`${API_BASE_URL}/getAllStudents`, {
-      method: "GET",
-      credentials: 'include'
-    })
-      .then(r => r.json())
-      .then(data => {
-        console.log('/getAllStudents response:', data);
-        console.log('Type:', typeof data);
-        console.log('Is array?', Array.isArray(data));
-        if (Array.isArray(data)) {
-          console.log('Number of students:', data.length);
-          data.forEach((student, i) => {
-            console.log(`Student ${i}:`, {
-              firstname: student.firstname,
-              email: student.email,
-              mobile: student.mobile,
-              allFields: Object.keys(student)
-            });
-          });
-        }
-      })
-      .catch(e => console.error('Error with /getAllStudents:', e));
-
-    // Test 2: /getUsers (for comparison)
-    fetch(`${API_BASE_URL}/getUsers`, {
-      method: "GET",
-      credentials: 'include'
-    })
-      .then(r => r.json())
-      .then(data => {
-        console.log('/getUsers response (first 2 items):', data.slice(0, 2));
-        console.log('Total users:', data.length);
-        // Check if any have firstname
-        const withFirstname = data.filter(u => u.firstname);
-        console.log('Users with firstname field:', withFirstname.length);
-        if (withFirstname.length > 0) {
-          console.log('First user with firstname:', withFirstname[0]);
-        }
-      })
-      .catch(e => console.error('Error with /getUsers:', e));
   };
 
   const handleTeacherCardChange = (e) => {
@@ -258,20 +195,6 @@ const ManageAccount = () => {
     }));
   };
 
-  const handleStudentCardChange = (e) => {
-    const cardId = e.target.value;
-    const defaultSubjs = defaultSubjects[cardId] || [];
-    setStudentFormData((prev) => ({
-      ...prev,
-      access: {
-        ...prev.access,
-        cardId,
-        standards: [],
-        subjects: defaultSubjs,
-      },
-    }));
-  };
-
   const handleTeacherSubjectChange = (subject) => {
     const current = teacherFormData.access.subjects;
     const updated = current.includes(subject)
@@ -282,21 +205,6 @@ const ManageAccount = () => {
       ...teacherFormData,
       access: {
         ...teacherFormData.access,
-        subjects: updated,
-      },
-    });
-  };
-
-  const handleStudentSubjectChange = (subject) => {
-    const current = studentFormData.access.subjects;
-    const updated = current.includes(subject)
-      ? current.filter((s) => s !== subject)
-      : [...current, subject];
-
-    setStudentFormData({
-      ...studentFormData,
-      access: {
-        ...studentFormData.access,
         subjects: updated,
       },
     });
@@ -499,6 +407,7 @@ const ManageAccount = () => {
     });
     setIsEditingTeacher(false);
     setEditIndex(null);
+    setShowTeacherPassword(false);
   };
 
   const resetStudentForm = () => {
@@ -529,21 +438,6 @@ const ManageAccount = () => {
       ...teacherFormData,
       access: {
         ...teacherFormData.access,
-        standards: updated,
-      },
-    });
-  };
-
-  const handleStudentStandardChange = (standard) => {
-    const current = studentFormData.access.standards;
-    const updated = current.includes(standard)
-      ? current.filter((s) => s !== standard)
-      : [...current, standard];
-
-    setStudentFormData({
-      ...studentFormData,
-      access: {
-        ...studentFormData.access,
         standards: updated,
       },
     });
@@ -652,24 +546,11 @@ const ManageAccount = () => {
     setIsEditingTeacher(true);
     setTeacherFormData({ ...teachers[index] });
     setActiveView('teachers');
-  };
-
-  const handleEditStudent = (index) => {
-    setEditIndex(index);
-    setIsEditingTeacher(false);
-    setStudentFormData({ ...students[index], newSubject: '' });
-    setActiveView('students');
+    setShowTeacherPassword(false);
   };
 
   const handleBack = () => {
     window.location.href = "https://trilokinnovations.com/adminhome";
-  };
-
-  const subjectOptions = {
-    academics: ['Math', 'English', 'Science'],
-    professional: ['Aptitude', 'Reasoning'],
-    jee: defaultSubjects.jee,
-    neet: defaultSubjects.neet,
   };
 
   return (
@@ -687,6 +568,13 @@ const ManageAccount = () => {
           onClick={() => setActiveView('students')}
         >
           Manage Students
+        </button>
+
+        <button
+          className="sidebar-btn manage-employee-btn"
+          onClick={() => navigate('/manage-employee')}
+        >
+          Manage Employees
         </button>
       </div>
 
@@ -717,13 +605,23 @@ const ManageAccount = () => {
                 onChange={(e) => setTeacherFormData({ ...teacherFormData, email: e.target.value })}
                 required
               />
-              <input
-                type="password"
-                placeholder="Password"
-                value={teacherFormData.password}
-                onChange={(e) => setTeacherFormData({ ...teacherFormData, password: e.target.value })}
-                required
-              />
+              
+              <div className="password-input-container">
+                <input
+                  type={showTeacherPassword ? "text" : "password"}
+                  placeholder="Password"
+                  value={teacherFormData.password}
+                  onChange={(e) => setTeacherFormData({ ...teacherFormData, password: e.target.value })}
+                  required
+                />
+                <button 
+                  type="button" 
+                  className="password-toggle"
+                  onClick={() => setShowTeacherPassword(!showTeacherPassword)}
+                >
+                  {showTeacherPassword ? "👁️" : "👁️‍🗨️"}
+                </button>
+              </div>
 
               <div className="restrictions">
                 <label>Mode:</label>
@@ -808,171 +706,7 @@ const ManageAccount = () => {
             </form>
           ) : (
             <form className="user-form" onSubmit={handleStudentSubmit}>
-              {/* <input
-                type="text"
-                placeholder="Student Name"
-                value={studentFormData.name}
-                onChange={(e) => setStudentFormData({ ...studentFormData, name: e.target.value })}
-                required
-              />
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                value={studentFormData.phone}
-                onChange={(e) => setStudentFormData({ ...studentFormData, phone: e.target.value })}
-                required
-              />
-              <input
-                type="email"
-                placeholder="Email"
-                value={studentFormData.email}
-                onChange={(e) => setStudentFormData({ ...studentFormData, email: e.target.value })}
-                required
-              />
-              <input
-                type="password"
-                placeholder="Password"
-                value={studentFormData.password}
-                onChange={(e) => setStudentFormData({ ...studentFormData, password: e.target.value })}
-                required
-              />
-
-              <div className="restrictions">
-                <label>Mode:</label>
-                <select
-                  value={studentFormData.access.mode}
-                  onChange={(e) => {
-                    const mode = e.target.value;
-                    setStudentFormData((prev) => ({
-                      ...prev,
-                      access: {
-                        ...prev.access,
-                        mode,
-                        cardId: '',
-                        standard: '',
-                        subjects: [],
-                      },
-                    }));
-                  }}
-                >
-                  <option value="">-- Select --</option>
-                  <option value="academics">Academics</option>
-                  <option value="professional">Professional</option>
-                </select>
-
-                <label>Card:</label>
-                <select
-                  value={studentFormData.access.cardId}
-                  onChange={handleStudentCardChange}
-                  disabled={!studentFormData.access.mode}
-                >
-                  <option value="">-- Select --</option>
-                  {getCardsForMode(studentFormData.access.mode, false).map((card) => (
-                    <option key={card.value} value={card.value}>
-                      {card.label}
-                    </option>
-                  ))}
-                </select>
-
-                {studentFormData.access.cardId !== 'kindergarten' &&
-                  getStandardsForCard(studentFormData.access.cardId).length > 0 && (
-                    <>
-                      <label>Standards:</label>
-                      <div className="checkbox-group">
-                        {getStandardsForCard(studentFormData.access.cardId).map((std) => (
-                          <label key={std}>
-                            <input
-                              type="checkbox"
-                              checked={studentFormData.access.standards.includes(std)}
-                              onChange={() => handleStudentStandardChange(std)}
-                            />
-                            Std {std}
-                          </label>
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                <label>Subjects:</label>
-                <div className="subject-options">
-                  {(subjectOptions[studentFormData.access.cardId] || []).length > 0 ? (
-                    (subjectOptions[studentFormData.access.cardId] || []).map((subject) => (
-                      <label key={subject}>
-                        <input
-                          type="checkbox"
-                          checked={studentFormData.access.subjects.includes(subject)}
-                          onChange={() => handleStudentSubjectChange(subject)}
-                        />
-                        {subject}
-                      </label>
-                    ))
-                  ) : (
-                    <>
-                      <div className="custom-subject-input">
-                        <input
-                          type="text"
-                          placeholder="Enter subject"
-                          value={studentFormData.newSubject}
-                          onChange={(e) =>
-                            setStudentFormData({ ...studentFormData, newSubject: e.target.value })
-                          }
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newSubj = studentFormData.newSubject.trim();
-                            if (
-                              newSubj &&
-                              !studentFormData.access.subjects.includes(newSubj)
-                            ) {
-                              setStudentFormData((prev) => ({
-                                ...prev,
-                                newSubject: '',
-                                access: {
-                                  ...prev.access,
-                                  subjects: [...prev.access.subjects, newSubj],
-                                },
-                              }));
-                            }
-                          }}
-                        >
-                          Add
-                        </button>
-                      </div>
-                      <ul className="subject-list">
-                        {studentFormData.access.subjects.map((subject) => (
-                          <li key={subject}>
-                            {subject}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStudentFormData((prev) => ({
-                                  ...prev,
-                                  access: {
-                                    ...prev.access,
-                                    subjects: prev.access.subjects.filter((s) => s !== subject),
-                                  },
-                                }));
-                              }}
-                            >
-                              ✕
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <button type="submit">
-                {editIndex !== null ? 'Update Student' : 'Create Student'}
-              </button>
-              {editIndex !== null && (
-                <button type="button" onClick={resetStudentForm} className="cancel-btn">
-                  Cancel Edit
-                </button>
-              )} */}
+              {/* Student form is commented out as per your original code */}
             </form>
           )}
 
