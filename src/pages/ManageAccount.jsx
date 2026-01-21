@@ -572,10 +572,10 @@ const ManageAccount = () => {
 
         <button
           className="sidebar-btn manage-employee-btn"
-          onClick={() => navigate('/manage-employee')}
+          onClick={() => navigate('/support')}
         >
-          Manage Employees
-        </button>
+          Support
+        </button> 
       </div>
 
       <div className="main-content">

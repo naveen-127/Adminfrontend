@@ -8,8 +8,7 @@ import Signin                                     from './pages/Signin';
 import AdminHome                                  from './pages/AdminHome'; // Assuming you have this page
 import AdminRight                                 from './pages/AdminRight';
 import ManageAccount                              from './pages/ManageAccount'; // Assuming you have this page
-import ManageEmployee from './pages/ManageAccount/ManageEmployee'; // This import must be correct
-
+import Support from './pages/ManageAccount/Support';
 import "./App.css";
 
 function App() {
@@ -24,8 +23,8 @@ function App() {
           <Route path="/adminhome" element={<AdminHome />} />
           <Route path="/adminright" element={<AdminRight />} />
           <Route path="/manage-account" element={<ManageAccount />} />
-             <Route path="/manage-employee" element={<ManageEmployee />} /> {/* Add more routes as needed */}
-        </Routes>
+          <Route path="/support" element={<Support />} /> {/* Add more routes as needed */}
+        </Routes> 
         <Footer />
       </div>
     </Router>
