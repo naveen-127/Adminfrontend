@@ -253,13 +253,40 @@ const AdminRight = () => {
   const getAllData = () => {
     return new Promise((resolve, reject) => {
       const start = performance.now();
-      fetch(
-        `${API_BASE_URL}/getAllUnits/${courseName}/${subjectName}/${standard}`,
-        {
-          method: "GET",
-          credentials: "include",
-        }
-      )
+
+      // List of subjects that don't require standard
+      const subjectsWithoutStandard = ['NEET Previous Questions', 'Formulas'];
+
+      // Determine which endpoint to use based on subject
+      let apiUrl;
+
+      // ✅ FIXED: Check if this is a special subject
+      // Use the state that was passed from AdminHome
+      const isSpecialSubject = subjectsWithoutStandard.includes(subjectName);
+
+      console.log("🔍 getAllData - Subject Analysis:", {
+        subjectName,
+        isSpecialSubject,
+        standard,
+        courseName
+      });
+
+      if (isSpecialSubject) {
+        // Special subjects don't need standard in the URL
+        apiUrl = `${API_BASE_URL}/getAllUnitsWithoutStandard/${courseName}/${subjectName}`;
+        console.log(`📡 Using special endpoint for ${subjectName}`);
+      } else {
+        // Standard required for other subjects
+        apiUrl = `${API_BASE_URL}/getAllUnits/${courseName}/${subjectName}/${standard}`;
+        console.log(`📡 Using standard endpoint for ${subjectName} with standard ${standard}`);
+      }
+
+      console.log(`📡 Fetching data from: ${apiUrl}`);
+
+      fetch(apiUrl, {
+        method: "GET",
+        credentials: "include",
+      })
         .then((resp) => {
           if (!resp.ok) {
             throw new Error(`HTTP error! status: ${resp.status}`);
@@ -268,25 +295,15 @@ const AdminRight = () => {
         })
         .then((data) => {
           const end1 = performance.now();
-          console.log(`Fetch for data fetch from db  ${end1 - start} ms`);
-          setUnitData(data);
+          console.log(`✅ Data fetched in ${end1 - start} ms`);
+          console.log(`📊 Received ${Array.isArray(data) ? data.length : 0} units`);
+          console.log("📊 Sample unit data:", data.length > 0 ? data[0] : "No data");
 
-          // ✅ If we have a selected test, try to find and update it
-          if (selectedTest && selectedTest.testName) {
-            const updatedTest = findTestInUnitData(data, selectedTest.testName);
-            if (updatedTest) {
-              console.log("✅ Found and updated selected test:", updatedTest);
-              setSelectedTest(updatedTest);
-            } else {
-              console.log(
-                "ℹ️ Test not found in fresh data, keeping current selectedTest"
-              );
-            }
-          }
+          setUnitData(data);
           resolve(data);
         })
         .catch((err) => {
-          console.error("Session check failed:", err);
+          console.error("❌ Session check failed:", err);
           reject(err);
         });
     });
@@ -2257,7 +2274,18 @@ const AdminRight = () => {
   };
 
   const handleAddheadUnit = async () => {
-    if (!newUnit || !standard) return; // basic validation
+    if (!newUnit) return; // basic validation
+
+    // Determine if this is a special subject
+    const subjectsWithoutStandard = ['NEET Previous Questions', 'Formulas'];
+    const isSpecialSubject = subjectsWithoutStandard.includes(subjectName);
+
+    console.log("🔍 Adding head unit for:", {
+      subjectName,
+      isSpecialSubject,
+      standard,
+      newUnit
+    });
 
     const isEditing = editHeadUnit === "value";
     const url = isEditing
@@ -2265,14 +2293,18 @@ const AdminRight = () => {
       : `${API_BASE_URL}/addNewHeadUnit`;
     const method = isEditing ? "PUT" : "POST";
 
+    // For special subjects, we don't need to send standard
     const payload = {
       dbname: courseName,
       subjectName: subjectName,
       unit: {
         unitName: isEditing ? oldHeadUnitName : newUnit,
-        standard: standard,
+        // Only include standard for non-special subjects
+        ...(!isSpecialSubject && { standard: standard })
       },
     };
+
+    console.log("📤 Sending payload:", payload);
 
     try {
       const resp = await fetch(url, {
@@ -2283,6 +2315,7 @@ const AdminRight = () => {
       });
 
       const data = await resp.json();
+      console.log("📥 Response:", data);
 
       if (data.status === "pass") {
         getAllData(); // refresh data
@@ -2299,33 +2332,43 @@ const AdminRight = () => {
   };
 
   const handleEditHeadLesson = (unitName) => {
+    // For special subjects, we don't need to worry about standard
     setNewUnit(unitName);
     setOldHeadUnitName(unitName);
     setEditHeadUnit("value");
   };
+  
   const handleDeleteHeadLesson = (unitName) => {
     const confirmed = window.confirm(
       "Are you sure You want to Delete this whole unit"
     );
     if (!confirmed) return;
+
+    // Determine if this is a special subject
+    const subjectsWithoutStandard = ['NEET Previous Questions', 'Formulas'];
+    const isSpecialSubject = subjectsWithoutStandard.includes(subjectName);
+
+    const payload = {
+      dbname: courseName,
+      subjectName: subjectName,
+      unit: {
+        unitName: unitName,
+        // Only include standard for non-special subjects
+        ...(!isSpecialSubject && { standard: standard })
+      },
+    };
+
+    console.log("🗑️ Deleting unit with payload:", payload);
+
     fetch(`${API_BASE_URL}/deleteHeadUnit`, {
-      // fetch(`https://trilokinnovations-api-prod.trilokinnovations.com/test/deleteHeadUnit`,{
-      //  fetch(`https://test-padmasiniAdmin-api.trilokinnovations.com/deleteHeadUnit`,{
       method: "DELETE",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        dbname: courseName,
-        subjectName: subjectName,
-        unit: {
-          unitName: unitName,
-          standard: standard,
-        },
-      }),
+      body: JSON.stringify(payload),
     })
       .then((resp) => resp.json())
       .then((resp) => {
-        // console.log("add new unit resp",resp)
+        console.log("🗑️ Delete response:", resp);
         if (resp.status === "pass") {
           getAllData();
           setSelectedUnit(null);

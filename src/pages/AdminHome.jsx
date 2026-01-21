@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { FiBook } from 'react-icons/fi';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { FiBook }                     from 'react-icons/fi';
+import { useNavigate, useLocation }   from 'react-router-dom';
 import './AdminHome.css';
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL }               from '../config';
 
 const academicCards = [
   { id: 'kindergarten', subtitle: 'Kindergarten', title: 'Bright Beginnings' },
@@ -42,25 +42,25 @@ const AdminHome = () => {
 
   useEffect(() => {
     const storedState = sessionStorage.getItem('adminReturnState');
-    
+
     if (storedState) {
       const { cardId, mode: returnMode } = JSON.parse(storedState);
-      
+
       if (returnMode && !mode) {
         setMode(returnMode);
       }
-      
+
       if (cardId && !selectedCard) {
         setTimeout(() => {
           const cards = returnMode === 'academics' ? academicCards : professionalCards;
           const cardToSelect = cards.find(card => card.id === cardId);
-          
+
           if (cardToSelect) {
             handleCardClick(cardToSelect);
           }
         }, 100);
       }
-      
+
       sessionStorage.removeItem('adminReturnState');
     }
   }, [location.state, mode, selectedCard]);
@@ -223,36 +223,50 @@ const AdminHome = () => {
     setSelectedIndex(null);
   };
 
+  // In your handleSelectSubject function in AdminHome.jsx
   const handleSelectSubject = (idx, navigateToPage = false) => {
     const selectedSubject = userRole === 'admin' ? currentSubjects[idx] : currSubjects[idx];
-    
-    // Check if this subject requires standard selection
-    // For "NEET Previous Questions" and "Formulas", no standard is required
-    const requiresStandard = !subjectsWithoutStandard.includes(selectedSubject) &&
-                            (selectedCard?.id === 'jee' || selectedCard?.id === 'neet');
-    
-    if (requiresStandard && !selectedStandard) {
-      alert('Please select a standard before proceeding for this subject.');
-      return;
-    }
-    
+
+    // Check if this is a special subject
+    const subjectsWithoutStandard = ['NEET Previous Questions', 'Formulas'];
+    const isSpecialSubject = subjectsWithoutStandard.includes(selectedSubject);
+
+    console.log("🔍 Selecting subject:", {
+      subject: selectedSubject,
+      isSpecialSubject,
+      navigateToPage,
+      selectedCard: selectedCard?.id
+    });
+
+    // Always set the selected index and current for UI
     setSelectedIndex(idx);
     setCurrent(selectedSubject || '');
-    
+
+    // If this is called with navigateToPage=true, navigate immediately
     if (navigateToPage) {
-      // For subjects without standard, pass empty string or 'N/A'
-      const standardToPass = subjectsWithoutStandard.includes(selectedSubject) ? '' : selectedStandard;
-      
+      console.log("🚀 Navigating to adminright with subject:", selectedSubject);
+
       navigate('/adminright', {
         state: {
           cardId: currentCardId,
           subjectName: selectedSubject,
-          standard: standardToPass,  // Empty for special subjects
-          examTitle: selectedCard.title,
-          examSubtitle: selectedCard.subtitle,
+          // For special subjects, set standard to null
+          standard: isSpecialSubject ? null : selectedStandard,
+          examTitle: selectedCard?.title,
+          examSubtitle: selectedCard?.subtitle,
           courseName: mode,
+          isSpecialSubject: isSpecialSubject // Add flag for special subjects
         },
       });
+      return;
+    }
+
+    // If this is just selecting (not navigating yet), check if standard is required
+    if (!isSpecialSubject && !selectedStandard && (selectedCard?.id === 'jee' || selectedCard?.id === 'neet')) {
+      alert('Please select a standard before proceeding for this subject.');
+      // Reset selection since standard is required
+      setSelectedIndex(null);
+      setCurrent('');
     }
   };
 
@@ -318,8 +332,8 @@ const AdminHome = () => {
 
   // Function to check if subject requires standard
   const requiresStandard = (subject) => {
-    return !subjectsWithoutStandard.includes(subject) && 
-           (selectedCard?.id === 'jee' || selectedCard?.id === 'neet');
+    return !subjectsWithoutStandard.includes(subject) &&
+      (selectedCard?.id === 'jee' || selectedCard?.id === 'neet');
   };
 
   return (
@@ -332,8 +346,8 @@ const AdminHome = () => {
             <h2 className="sub">Subjects</h2>
             <ul>
               {(() => {
-                const subjectsToShow = userRole === 'admin' 
-                  ? subjectsByCard[selectedCard.id] || [] 
+                const subjectsToShow = userRole === 'admin'
+                  ? subjectsByCard[selectedCard.id] || []
                   : currSubjects;
 
                 if (!subjectsToShow || subjectsToShow.length === 0) {
@@ -343,7 +357,7 @@ const AdminHome = () => {
                 return subjectsToShow.map((subj, idx) => {
                   const needsStandard = requiresStandard(subj);
                   const isDisabled = needsStandard && !selectedStandard;
-                  
+
                   return (
                     <li
                       key={idx}
@@ -359,7 +373,7 @@ const AdminHome = () => {
                     >
                       <FiBook className="icon" />
                       <span>{subj}</span>
-                      {!needsStandard && selectedCard?.id === 'neet' && (
+                      {subjectsWithoutStandard.includes(subj) && (
                         <span className="subject-badge" style={{
                           fontSize: '10px',
                           background: '#4CAF50',
@@ -444,10 +458,10 @@ const AdminHome = () => {
                     {selectedCard === null ? (
                       <span>Select a card above to manage its subjects</span>
                     ) : (() => {
-                      const dropdownSubjects = userRole === 'admin' 
+                      const dropdownSubjects = userRole === 'admin'
                         ? subjectsByCard[selectedCard.id] || []
                         : currSubjects;
-                      
+
                       return dropdownSubjects.length === 0 ? (
                         <span>No subjects available in this card</span>
                       ) : (
@@ -457,15 +471,15 @@ const AdminHome = () => {
                           onChange={(e) => {
                             const idx = Number(e.target.value);
                             const selectedSubject = dropdownSubjects[idx];
-                            
+
                             // Check if subject requires standard
                             const needsStandard = requiresStandard(selectedSubject);
-                            
+
                             if (needsStandard && !selectedStandard) {
                               alert(`Please select a standard first for "${selectedSubject}"`);
                               return;
                             }
-                            
+
                             handleSelectSubject(idx);
                           }}
                         >

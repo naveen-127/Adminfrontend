@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './ManageAccount.css';
-import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../config';
-
+import { useNavigate }                from 'react-router-dom';
+import { API_BASE_URL }               from '../config';
 
 const defaultSubjects = {
   jee: ['Physics', 'Chemistry', 'Maths'],
@@ -65,7 +64,7 @@ const ManageAccount = () => {
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [editIndex, setEditIndex] = useState(null);
-  const [activeView, setActiveView] = useState('teachers'); // 'teachers' or 'students'
+  const [activeView, setActiveView] = useState('teachers');
   const [isEditingTeacher, setIsEditingTeacher] = useState(false);
 
   const [teacherFormData, setTeacherFormData] = useState({
@@ -83,18 +82,20 @@ const ManageAccount = () => {
   });
 
   const [studentFormData, setStudentFormData] = useState({
-    name: '',
+    firstname: '',
+    lastname: '',
     phone: '',
     email: '',
     password: '',
-    role: 'student',
-    newSubject: '',
-    access: {
-      mode: '',
-      cardId: '',
-      subjects: [],
-      standards: [],
-    },
+    dob: '',
+    gender: 'male',
+    plan: 'trial',
+    coursetype: '',
+    courseName: '',
+    standards: [],
+    subjects: [],
+    comfortableDailyHours: 3,
+    severity: 'Competent (70%)',
   });
 
   const [hasCheckedSession, setHasCheckedSession] = useState(false);
@@ -133,7 +134,7 @@ const ManageAccount = () => {
     .then(teacherData => {
         console.log('Teacher data received:', teacherData);
         
-        // Fetch students separately
+        // Fetch students
         return fetch(`${API_BASE_URL}/getAllStudents`, {
             method: "GET",
             credentials: 'include'
@@ -160,32 +161,66 @@ const ManageAccount = () => {
                     }
                 })) : [];
             
-            // Process student data - handle both array and object response
+            // Process student data
             let studentList = [];
             if (Array.isArray(studentData)) {
-                studentList = studentData.map(student => ({
-                    id: student.id || student._id,
-                    name: student.fullName || `${student.firstname || ''} ${student.lastname || ''}`.trim(),
-                    firstname: student.firstname,
-                    lastname: student.lastname,
-                    phone: student.mobile || student.phone || '',
+                studentList = studentData.map(student => {
+                  // Create a comprehensive student object with all fields
+                  const studentObj = {
+                    // Basic info
+                    id: student._id || student.id,
+                    firstname: student.firstname || '',
+                    lastname: student.lastname || '',
+                    name: student.firstname ? `${student.firstname} ${student.lastname || ''}`.trim() : student.fullName || '',
                     email: student.email || '',
                     password: student.password || '',
-                    dob: student.dob,
-                    gender: student.gender,
-                    role: 'student',
+                    mobile: student.mobile || student.phone || '',
+                    phone: student.mobile || student.phone || '',
+                    
+                    // Course info
+                    coursetype: student.coursetype || '',
+                    courseName: student.courseName || '',
+                    standards: student.standards || [],
+                    subjects: student.subjects || [],
                     selectedCourse: student.selectedCourse || {},
                     selectedStandard: student.selectedStandard || [],
+                    
+                    // Personal info
+                    dob: student.dob || '',
+                    gender: student.gender || '',
+                    plan: student.plan || '',
+                    
+                    // Dates
+                    startDate: student.startDate || '',
+                    endDate: student.endDate || '',
+                    
+                    // Payment info
+                    paymentId: student.paymentId || '',
+                    paymentMethod: student.paymentMethod || '',
+                    amountPaid: student.amountPaid || '',
+                    payerId: student.payerId || '',
+                    paymentHistory: student.paymentHistory || [],
+                    
+                    // Study preferences
+                    comfortableDailyHours: student.comfortableDailyHours || 3,
+                    severity: student.severity || '',
+                    
+                    // Access info for compatibility
                     access: {
-                        mode: student.selectedCourse?.type || 'professional',
-                        cardId: student.selectedCourse?.name || '',
+                        mode: student.coursetype || student.selectedCourse?.type || '',
+                        cardId: student.courseName || student.selectedCourse?.name || '',
                         subjects: student.subjects || [],
                         standards: student.selectedStandard || student.standards || [],
-                    }
-                }));
+                    },
+                    
+                    // Backend class info
+                    _class: student._class || ''
+                  };
+                  
+                  return studentObj;
+                });
             } else if (studentData && studentData.status === 'error') {
                 console.error('Error fetching students:', studentData.message);
-                // Show error but continue with teacher data
                 alert('Error fetching students: ' + studentData.message);
             }
             
@@ -197,51 +232,6 @@ const ManageAccount = () => {
         console.error('Error fetching users:', error);
         alert('Error loading user data. Please try again.');
     });
-};
-  const testEndpoints = () => {
-    console.log('=== Testing Endpoints ===');
-
-    // Test 1: /getAllStudents
-    fetch(`${API_BASE_URL}/getAllStudents`, {
-      method: "GET",
-      credentials: 'include'
-    })
-      .then(r => r.json())
-      .then(data => {
-        console.log('/getAllStudents response:', data);
-        console.log('Type:', typeof data);
-        console.log('Is array?', Array.isArray(data));
-        if (Array.isArray(data)) {
-          console.log('Number of students:', data.length);
-          data.forEach((student, i) => {
-            console.log(`Student ${i}:`, {
-              firstname: student.firstname,
-              email: student.email,
-              mobile: student.mobile,
-              allFields: Object.keys(student)
-            });
-          });
-        }
-      })
-      .catch(e => console.error('Error with /getAllStudents:', e));
-
-    // Test 2: /getUsers (for comparison)
-    fetch(`${API_BASE_URL}/getUsers`, {
-      method: "GET",
-      credentials: 'include'
-    })
-      .then(r => r.json())
-      .then(data => {
-        console.log('/getUsers response (first 2 items):', data.slice(0, 2));
-        console.log('Total users:', data.length);
-        // Check if any have firstname
-        const withFirstname = data.filter(u => u.firstname);
-        console.log('Users with firstname field:', withFirstname.length);
-        if (withFirstname.length > 0) {
-          console.log('First user with firstname:', withFirstname[0]);
-        }
-      })
-      .catch(e => console.error('Error with /getUsers:', e));
   };
 
   const handleTeacherCardChange = (e) => {
@@ -263,12 +253,10 @@ const ManageAccount = () => {
     const defaultSubjs = defaultSubjects[cardId] || [];
     setStudentFormData((prev) => ({
       ...prev,
-      access: {
-        ...prev.access,
-        cardId,
-        standards: [],
-        subjects: defaultSubjs,
-      },
+      courseName: cardId,
+      coursetype: prev.coursetype || 'professional',
+      subjects: defaultSubjs,
+      standards: cardId === 'jee' || cardId === 'neet' ? ['11', '12'] : [],
     }));
   };
 
@@ -288,17 +276,14 @@ const ManageAccount = () => {
   };
 
   const handleStudentSubjectChange = (subject) => {
-    const current = studentFormData.access.subjects;
+    const current = studentFormData.subjects;
     const updated = current.includes(subject)
       ? current.filter((s) => s !== subject)
       : [...current, subject];
 
     setStudentFormData({
       ...studentFormData,
-      access: {
-        ...studentFormData.access,
-        subjects: updated,
-      },
+      subjects: updated,
     });
   };
 
@@ -396,91 +381,14 @@ const ManageAccount = () => {
   const handleStudentSubmit = (e) => {
     e.preventDefault();
 
-    if (!studentFormData.name || !studentFormData.email || !studentFormData.password) {
+    if (!studentFormData.firstname || !studentFormData.email || !studentFormData.password) {
       alert("Please fill in all required fields");
       return;
     }
 
-    if (editIndex !== null) {
-      const start = performance.now();
-      fetch(`${API_BASE_URL}/updateUser/${students[editIndex].email}`, {
-        method: "PUT",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          databaseName: "users",
-          collectionName: "users",
-          user: {
-            userName: studentFormData.name,
-            phoneNumber: studentFormData.phone,
-            gmail: studentFormData.email,
-            password: studentFormData.password,
-            role: 'student',
-            coursetype: studentFormData.access.mode,
-            courseName: studentFormData.access.cardId,
-            standards: studentFormData.access.standards || [],
-            subjects: studentFormData.access.subjects || []
-          }
-        })
-      }).then(resp => resp.json())
-        .then((data) => {
-          const end = performance.now();
-          console.log(`Fetch for update student took ${end - start} ms`);
-
-          if (data.status === 'pass') {
-            alert("Student updated successfully!");
-            getUsers();
-            setEditIndex(null);
-            resetStudentForm();
-          } else {
-            alert(data.message || "Failed to update student");
-          }
-        }).catch((err) => {
-          console.error("Error updating student:", err);
-          alert("Error updating student");
-        });
-    } else {
-      const start = performance.now();
-      fetch(`${API_BASE_URL}/newUser`, {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          databaseName: "users",
-          collectionName: "users",
-          user: {
-            userName: studentFormData.name,
-            phoneNumber: studentFormData.phone,
-            gmail: studentFormData.email,
-            password: studentFormData.password,
-            role: 'student',
-            coursetype: studentFormData.access.mode,
-            courseName: studentFormData.access.cardId,
-            standards: studentFormData.access.standards || [],
-            subjects: studentFormData.access.subjects || []
-          }
-        })
-      }).then(resp => resp.json())
-        .then(data => {
-          const end = performance.now();
-          console.log(`Fetch for adding student took ${end - start} ms`);
-
-          if (data.status === 'pass') {
-            alert("Student created successfully!");
-            getUsers();
-            resetStudentForm();
-          } else if (data.status === 'failed') {
-            alert("Student with this email already exists!");
-          }
-        }).catch((err) => {
-          console.error("Error creating student:", err);
-          alert("Error creating student");
-        });
-    }
+    // For now, just show alert that student creation is disabled
+    alert("Student creation is currently managed through the registration system. You can view student details only.");
+    resetStudentForm();
   };
 
   const resetTeacherForm = () => {
@@ -503,18 +411,20 @@ const ManageAccount = () => {
 
   const resetStudentForm = () => {
     setStudentFormData({
-      name: '',
+      firstname: '',
+      lastname: '',
       phone: '',
       email: '',
       password: '',
-      role: 'student',
-      newSubject: '',
-      access: {
-        mode: '',
-        cardId: '',
-        subjects: [],
-        standards: [],
-      },
+      dob: '',
+      gender: 'male',
+      plan: 'trial',
+      coursetype: '',
+      courseName: '',
+      standards: [],
+      subjects: [],
+      comfortableDailyHours: 3,
+      severity: 'Competent (70%)',
     });
     setEditIndex(null);
   };
@@ -535,117 +445,18 @@ const ManageAccount = () => {
   };
 
   const handleStudentStandardChange = (standard) => {
-    const current = studentFormData.access.standards;
+    const current = studentFormData.standards;
     const updated = current.includes(standard)
       ? current.filter((s) => s !== standard)
       : [...current, standard];
 
     setStudentFormData({
       ...studentFormData,
-      access: {
-        ...studentFormData.access,
-        standards: updated,
-      },
+      standards: updated,
     });
   };
 
-  const handleDelete = (index, isTeacher) => {
-    const itemType = isTeacher ? 'Teacher' : 'Student';
-    const item = isTeacher ? teachers[index] : students[index];
-
-    const confirmed = window.confirm(`Are you sure you want to delete this ${itemType}: ${item.name}?`);
-
-    if (!confirmed) return;
-
-    const start = performance.now();
-
-    if (isTeacher) {
-      // Delete teacher/admin (uses gmail endpoint)
-      fetch(`${API_BASE_URL}/deleteUser/${item.email}`, {
-        method: "DELETE",
-        credentials: 'include'
-      })
-        .then(() => {
-          const end = performance.now();
-          console.log(`Fetch for delete took ${end - start} ms`);
-          getUsers();
-        })
-        .catch((error) => {
-          console.error('Error deleting teacher:', error);
-          alert('Error deleting teacher. Please try again.');
-        });
-    } else {
-      // For students, use the new endpoint
-      console.log('Attempting to delete student:', item);
-
-      // First try with the student ID (ObjectId)
-      let deleteUrl = `${API_BASE_URL}/deleteStudent/${item.id}`;
-
-      // If no ID, try with email
-      if (!item.id || item.id === 'undefined') {
-        deleteUrl = `${API_BASE_URL}/deleteStudent/${item.email}`;
-        console.log('No ID found, using email for deletion');
-      }
-
-      fetch(deleteUrl, {
-        method: "DELETE",
-        credentials: 'include'
-      })
-        .then(resp => {
-          const end = performance.now();
-          console.log(`Delete request completed in ${end - start} ms`);
-          return resp.json();
-        })
-        .then(data => {
-          console.log('Delete response:', data);
-
-          if (data.status === 'pass') {
-            alert(data.message || 'Student deleted successfully!');
-            getUsers();
-          } else {
-            // Try alternative approach if the new endpoint fails
-            console.log('New endpoint failed, trying standard delete endpoint...');
-            deleteStudentAlternative(item);
-          }
-        })
-        .catch((error) => {
-          console.error('Error deleting student via new endpoint:', error);
-          // Try alternative approach
-          deleteStudentAlternative(item);
-        });
-    }
-  };
-
-  // Alternative delete method for students
-  const deleteStudentAlternative = (student) => {
-    console.log('Using alternative delete method for:', student);
-
-    // Try the standard delete endpoint first
-    fetch(`${API_BASE_URL}/deleteUser/${student.email}`, {
-      method: "DELETE",
-      credentials: 'include'
-    })
-      .then(resp => {
-        if (resp.ok) {
-          return resp.json();
-        }
-        throw new Error('Standard delete failed');
-      })
-      .then(data => {
-        if (data.status === 'pass') {
-          alert('Student deleted successfully!');
-          getUsers();
-        } else {
-          // If all else fails, show error
-          alert('Could not delete student. Please check console for details.');
-          console.error('All delete methods failed for student:', student);
-        }
-      })
-      .catch(error => {
-        console.error('Alternative delete failed:', error);
-        alert('Error deleting student. Please try again or contact support.');
-      });
-  };
+  // REMOVED: handleDelete function for students
 
   const handleEditTeacher = (index) => {
     setEditIndex(index);
@@ -657,7 +468,7 @@ const ManageAccount = () => {
   const handleEditStudent = (index) => {
     setEditIndex(index);
     setIsEditingTeacher(false);
-    setStudentFormData({ ...students[index], newSubject: '' });
+    setStudentFormData({ ...students[index] });
     setActiveView('students');
   };
 
@@ -670,6 +481,12 @@ const ManageAccount = () => {
     professional: ['Aptitude', 'Reasoning'],
     jee: defaultSubjects.jee,
     neet: defaultSubjects.neet,
+  };
+
+  // Format date for display
+  const formatDate = (dateString) => {
+    if (!dateString) return 'Not set';
+    return new Date(dateString).toLocaleDateString();
   };
 
   return (
@@ -686,16 +503,17 @@ const ManageAccount = () => {
           className={`sidebar-btn ${activeView === 'students' ? 'active' : ''}`}
           onClick={() => setActiveView('students')}
         >
-          Manage Students
+          View Students
         </button>
       </div>
 
       <div className="main-content">
         <div className="manage-container">
-          <h2>{activeView === 'teachers' ? 'Manage Teachers' : 'Manage Students'}</h2>
+          <h2>{activeView === 'teachers' ? 'Manage Teachers' : 'View Students (Read Only)'}</h2>
 
           {activeView === 'teachers' ? (
             <form className="user-form" onSubmit={handleTeacherSubmit}>
+              {/* Teacher form remains the same */}
               <input
                 type="text"
                 placeholder="Teacher Username"
@@ -807,180 +625,16 @@ const ManageAccount = () => {
               )}
             </form>
           ) : (
-            <form className="user-form" onSubmit={handleStudentSubmit}>
-              {/* <input
-                type="text"
-                placeholder="Student Name"
-                value={studentFormData.name}
-                onChange={(e) => setStudentFormData({ ...studentFormData, name: e.target.value })}
-                required
-              />
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                value={studentFormData.phone}
-                onChange={(e) => setStudentFormData({ ...studentFormData, phone: e.target.value })}
-                required
-              />
-              <input
-                type="email"
-                placeholder="Email"
-                value={studentFormData.email}
-                onChange={(e) => setStudentFormData({ ...studentFormData, email: e.target.value })}
-                required
-              />
-              <input
-                type="password"
-                placeholder="Password"
-                value={studentFormData.password}
-                onChange={(e) => setStudentFormData({ ...studentFormData, password: e.target.value })}
-                required
-              />
-
-              <div className="restrictions">
-                <label>Mode:</label>
-                <select
-                  value={studentFormData.access.mode}
-                  onChange={(e) => {
-                    const mode = e.target.value;
-                    setStudentFormData((prev) => ({
-                      ...prev,
-                      access: {
-                        ...prev.access,
-                        mode,
-                        cardId: '',
-                        standard: '',
-                        subjects: [],
-                      },
-                    }));
-                  }}
-                >
-                  <option value="">-- Select --</option>
-                  <option value="academics">Academics</option>
-                  <option value="professional">Professional</option>
-                </select>
-
-                <label>Card:</label>
-                <select
-                  value={studentFormData.access.cardId}
-                  onChange={handleStudentCardChange}
-                  disabled={!studentFormData.access.mode}
-                >
-                  <option value="">-- Select --</option>
-                  {getCardsForMode(studentFormData.access.mode, false).map((card) => (
-                    <option key={card.value} value={card.value}>
-                      {card.label}
-                    </option>
-                  ))}
-                </select>
-
-                {studentFormData.access.cardId !== 'kindergarten' &&
-                  getStandardsForCard(studentFormData.access.cardId).length > 0 && (
-                    <>
-                      <label>Standards:</label>
-                      <div className="checkbox-group">
-                        {getStandardsForCard(studentFormData.access.cardId).map((std) => (
-                          <label key={std}>
-                            <input
-                              type="checkbox"
-                              checked={studentFormData.access.standards.includes(std)}
-                              onChange={() => handleStudentStandardChange(std)}
-                            />
-                            Std {std}
-                          </label>
-                        ))}
-                      </div>
-                    </>
-                  )}
-
-                <label>Subjects:</label>
-                <div className="subject-options">
-                  {(subjectOptions[studentFormData.access.cardId] || []).length > 0 ? (
-                    (subjectOptions[studentFormData.access.cardId] || []).map((subject) => (
-                      <label key={subject}>
-                        <input
-                          type="checkbox"
-                          checked={studentFormData.access.subjects.includes(subject)}
-                          onChange={() => handleStudentSubjectChange(subject)}
-                        />
-                        {subject}
-                      </label>
-                    ))
-                  ) : (
-                    <>
-                      <div className="custom-subject-input">
-                        <input
-                          type="text"
-                          placeholder="Enter subject"
-                          value={studentFormData.newSubject}
-                          onChange={(e) =>
-                            setStudentFormData({ ...studentFormData, newSubject: e.target.value })
-                          }
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const newSubj = studentFormData.newSubject.trim();
-                            if (
-                              newSubj &&
-                              !studentFormData.access.subjects.includes(newSubj)
-                            ) {
-                              setStudentFormData((prev) => ({
-                                ...prev,
-                                newSubject: '',
-                                access: {
-                                  ...prev.access,
-                                  subjects: [...prev.access.subjects, newSubj],
-                                },
-                              }));
-                            }
-                          }}
-                        >
-                          Add
-                        </button>
-                      </div>
-                      <ul className="subject-list">
-                        {studentFormData.access.subjects.map((subject) => (
-                          <li key={subject}>
-                            {subject}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setStudentFormData((prev) => ({
-                                  ...prev,
-                                  access: {
-                                    ...prev.access,
-                                    subjects: prev.access.subjects.filter((s) => s !== subject),
-                                  },
-                                }));
-                              }}
-                            >
-                              ✕
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <button type="submit">
-                {editIndex !== null ? 'Update Student' : 'Create Student'}
-              </button>
-              {editIndex !== null && (
-                <button type="button" onClick={resetStudentForm} className="cancel-btn">
-                  Cancel Edit
-                </button>
-              )} */}
-            </form>
+            <div className="student-info-notice">
+              <p><strong>Note:</strong> Students are managed through the registration system. You can view all student details here but cannot create or delete students from this panel.</p>
+            </div>
           )}
 
           <div className="user-list">
             <h3>Existing {activeView === 'teachers' ? 'Teachers' : 'Students'}</h3>
 
             {activeView === 'teachers' ? (
-              // Teacher list
+              // Teacher list (same as before)
               teachers.length === 0 ? (
                 <div className="empty-state">
                   <p>No teachers found. Create your first teacher using the form above.</p>
@@ -1010,77 +664,91 @@ const ManageAccount = () => {
                 </ul>
               )
             ) : (
-              // Student list
+              // Enhanced Student list with all details
               students.length === 0 ? (
                 <div className="empty-state student-empty">
                   <div className="empty-icon">👨‍🎓</div>
                   <h4>No Students Found</h4>
-                  <p>Check the console for debugging information.</p>
-                  <button
-                    onClick={() => {
-                      console.log('=== MANUAL DEBUG ===');
-                      console.log('Students state:', students);
-                      console.log('Raw data check...');
-                      fetch(`${API_BASE_URL}/getUsers`, {
-                        method: "GET",
-                        credentials: 'include'
-                      })
-                        .then(r => r.json())
-                        .then(d => {
-                          console.log('Latest raw data:', d);
-                          const studentsInData = d.filter(u => u.firstname);
-                          console.log('Users with firstname:', studentsInData);
-                        });
-                    }}
-                    className="debug-btn"
-                  >
-                    Check Raw Data
-                  </button>
+                  <p>Check if the backend endpoint is returning data.</p>
                 </div>
               ) : (
-                <ul>
-                  {students.map((item, idx) => (
-                    <li key={idx} className="student-item">
-                      <div className="student-header">
-                        <strong>{item.name}</strong>
-                        <span className="student-email">({item.email})</span>
+                <div className="students-grid">
+                  {students.map((student, idx) => (
+                    <div key={idx} className="student-card">
+                      <div className="student-card-header">
+                        <h4>{student.name}</h4>
+                        <span className="student-id">ID: {student.id?.substring(0, 8)}...</span>
                       </div>
-                      <div className="student-details">
-                        📞 {item.phone || 'Not provided'}<br />
-                        🛡 <span className="role-badge student">Student</span><br />
-
-                        {/* Show student-specific info */}
-                        {item.dob && `🎂 DOB: ${item.dob}`}
-                        {item.dob && <br />}
-                        {item.gender && `⚧ Gender: ${item.gender}`}
-                        {item.gender && <br />}
-
-                        {/* Course info */}
-                        {item.selectedCourse && item.selectedCourse.name && (
-                          <div className="course-info">
-                            <strong>Course: {item.selectedCourse.name}</strong>
-                            {item.selectedStandard && item.selectedStandard.length > 0 && (
-                              <div>Standards: {item.selectedStandard.join(', ')}</div>
-                            )}
-                          </div>
-                        )}
-
-                        {/* Access info */}
-                        {item.access.mode && (
-                          <div className="access-summary">
-                            Mode: {item.access.mode}, Course: {item.access.cardId},{' '}
-                            Subjects: {item.access.subjects.join(', ')}, Standards: {item.access.standards.join(',')}
-                          </div>
-                        )}
+                      
+                      <div className="student-card-body">
+                        {/* Personal Information */}
+                        <div className="info-section">
+                          <h5>Personal Information</h5>
+                          <p><strong>Email:</strong> {student.email}</p>
+                          <p><strong>Phone:</strong> {student.phone || 'Not provided'}</p>
+                          <p><strong>Date of Birth:</strong> {formatDate(student.dob)}</p>
+                          <p><strong>Gender:</strong> {student.gender || 'Not specified'}</p>
+                        </div>
+                        
+                        {/* Course Information */}
+                        <div className="info-section">
+                          <h5>Course Information</h5>
+                          <p><strong>Course Type:</strong> {student.coursetype || 'Not specified'}</p>
+                          <p><strong>Course Name:</strong> {student.courseName || 'Not specified'}</p>
+                          <p><strong>Standards:</strong> {student.standards?.join(', ') || 'Not specified'}</p>
+                          <p><strong>Subjects:</strong> {student.subjects?.join(', ') || 'Not specified'}</p>
+                        </div>
+                        
+                        {/* Subscription Details */}
+                        <div className="info-section">
+                          <h5>Subscription Details</h5>
+                          <p><strong>Plan:</strong> {student.plan || 'Not specified'}</p>
+                          <p><strong>Start Date:</strong> {formatDate(student.startDate)}</p>
+                          <p><strong>End Date:</strong> {formatDate(student.endDate)}</p>
+                          <p><strong>Days Remaining:</strong> {
+                            student.endDate ? 
+                              Math.max(0, Math.ceil((new Date(student.endDate) - new Date()) / (1000 * 60 * 60 * 24))) 
+                              : 'N/A'
+                          }</p>
+                        </div>
+                        
+                        {/* Payment Information */}
+                        <div className="info-section">
+                          <h5>Payment Information</h5>
+                          <p><strong>Payment Method:</strong> {student.paymentMethod || 'Not specified'}</p>
+                          <p><strong>Amount Paid:</strong> {student.amountPaid || '0'}</p>
+                          <p><strong>Payment ID:</strong> {student.paymentId || 'Not specified'}</p>
+                          <p><strong>Payer ID:</strong> {student.payerId || 'Not specified'}</p>
+                        </div>
+                        
+                        {/* Study Preferences */}
+                        <div className="info-section">
+                          <h5>Study Preferences</h5>
+                          <p><strong>Comfortable Daily Hours:</strong> {student.comfortableDailyHours || 3} hours</p>
+                          <p><strong>Proficiency Level:</strong> {student.severity || 'Not specified'}</p>
+                        </div>
+                        
+                        {/* Additional Info */}
+                        <div className="info-section">
+                          <h5>Additional Information</h5>
+                          <p><strong>Total Payments:</strong> {student.paymentHistory?.length || 0}</p>
+                          <p><strong>Account Created:</strong> {student._class ? 'Yes' : 'No'}</p>
+                        </div>
                       </div>
-                      <div className="action-buttons">
-                        <button onClick={() => handleDelete(idx, false)}>
-                          Delete
+                      
+                      {/* Action buttons - Only View, no Delete */}
+                      <div className="student-card-actions">
+                        <button 
+                          onClick={() => handleEditStudent(idx)}
+                          className="view-btn"
+                        >
+                          View Details
                         </button>
+                        {/* Delete button removed */}
                       </div>
-                    </li>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )
             )}
           </div>
